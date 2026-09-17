@@ -1,14 +1,14 @@
-# Day 11 - ASU Campus Perception: When KITTI Meets Arizona
+# Day 11: ASU Campus Perception — When KITTI Meets Arizona
 
-> MS Robotics and Autonomous Systems, Arizona State University, Dec 2026
+**Vamshikrishna Gadde | MS Robotics and Autonomous Systems, ASU, Dec 2026**
 
 ---
 
 ## The Real Question
 
-Every AV perception paper trains on KITTI, nuScenes, or Waymo Open Dataset and reports mAP numbers on the same distribution. Nobody asks what happens when you take that trained model and drive it somewhere it has never seen.
+Every AV perception paper trains on KITTI or nuScenes and reports mAP numbers on the same distribution. Nobody asks what happens when you take that trained model somewhere it has never seen.
 
-I filmed 8 scenarios on ASU Tempe campus with my phone, ran a KITTI-trained YOLOv8 detector on the footage, and measured exactly what fails, why it fails, and whether throwing a bigger model at the problem fixes it.
+I filmed 8 scenarios on ASU Tempe campus with my phone, ran a KITTI-trained YOLOv8 detector on the footage, and measured exactly what fails, why it fails, and whether a bigger model fixes it.
 
 The short answer: it does not.
 
@@ -18,7 +18,7 @@ The short answer: it does not.
 
 ![Failure Highlights](failure_highlights.gif)
 
-*Golf cart: 0 detections. Sun glare: classified as sports ball. ASU tram: labeled as train. Arizona bollards: called fire hydrants. These are not edge cases. They are systematic.*
+*Golf cart: 0 detections. Sun glare: classified as sports ball. ASU tram: labeled as train. Arizona bollards: called fire hydrants. Not edge cases. Systematic.*
 
 ---
 
@@ -32,8 +32,7 @@ The short answer: it does not.
 
 ## Full Demo Videos
 
-[Detection Demo on All 8 ASU Scenarios](https://drive.google.com/file/d/1Y1hKLwYCygZ6e-bYi_DzgnDSyB1guhob/view)
-
+[Detection Demo on All 8 Scenarios](https://drive.google.com/file/d/1Y1hKLwYCygZ6e-bYi_DzgnDSyB1guhob/view)
 [Spatial Failure Heatmap](https://drive.google.com/file/d/16MoiJ5gXWdKKqA8d4zYHC7u8CT_ioWtI/view)
 
 ---
@@ -42,11 +41,9 @@ The short answer: it does not.
 
 ![Vocabulary Gap](exp1_vocabulary_gap.png)
 
-COCO has 80 object classes. None of them are golf cart. None of them are ASU tram. None of them are Arizona bollard.
+COCO has 80 classes. Golf cart is not one of them. ASU tram is not one of them. Arizona bollard is not one of them.
 
-When the model encounters these objects it does not say unknown. It finds the nearest class it knows and outputs that instead. A golf cart becomes a car. An ASU tram becomes a train. A bollard becomes a fire hydrant.
-
-This is not a model failure. It is a vocabulary failure. No amount of training on COCO data will teach the model what a golf cart is because golf cart is not in the vocabulary.
+The model does not say unknown. It finds the nearest class and outputs that instead. A golf cart becomes a car. A tram becomes a train. A bollard becomes a fire hydrant.
 
 | Object | Frames | Correct Detections | Substituted As |
 |--------|--------|-------------------|----------------|
@@ -56,19 +53,17 @@ This is not a model failure. It is a vocabulary failure. No amount of training o
 | Desert Vegetation | all | 0 | potted plant (242 times) |
 | ASU Ledge/Planter | all | 0 | bench (378 times) |
 
+This is not a model failure. It is a vocabulary failure. No amount of COCO training fixes a class that does not exist in COCO.
+
 ---
 
 ## Experiment 2: Sun Glare Is Not a Model Size Problem
 
 ![Glare Analysis](exp2_glare_analysis.png)
 
-This is the finding I did not expect.
+Clear conditions averaged 97.4% frame detection rate across 7 scenarios. Sun glare dropped to 40.9%. A 56.5 point collapse from one lighting change.
 
-In clear conditions the detector averaged 97.4% frame detection rate across 7 scenarios. In the sun glare scenario it dropped to 40.9%. A 56.5 percentage point collapse.
-
-I then ran the same footage through YOLOv8x, the 68 million parameter version, 20 times larger than nano. It scored 40.9% as well. The nano model actually scored slightly higher at 42.2%.
-
-The larger model performed worse under glare. More parameters did not help. The failure is in the training distribution, not the model capacity. KITTI was filmed in Germany under overcast European skies. Arizona direct sun at 10am is a different optical world. No scaling fixes a distribution mismatch.
+I then ran YOLOv8x, 68 million parameters, 20 times larger than nano. It scored 40.9%. The nano model scored 42.2%. The larger model performed worse.
 
 ```
 Clear avg detection rate:   97.4%
@@ -79,13 +74,15 @@ YOLOv8n on glare:           42.2%
 YOLOv8x on glare:           40.9%   worse
 ```
 
+More parameters did not help. The failure is in the training distribution. KITTI was filmed in Germany under overcast skies. Arizona direct sun at 10am is a different optical world. No scaling fixes a distribution mismatch.
+
 ---
 
 ## Experiment 3: Detection Rate vs Distance
 
 ![Distance Failure](exp3_distance_failure.png)
 
-Across all 8 scenarios the detection rate holds strong up to 40m. The sun glare scenario is the clear outlier, sitting at 40.9% regardless of distance because the failure is optical not geometric.
+Detection rate holds strong up to 40m across all 8 scenarios. The sun glare scenario sits at 40.9% regardless of distance because the failure is optical, not geometric.
 
 ---
 
@@ -93,23 +90,15 @@ Across all 8 scenarios the detection rate holds strong up to 40m. The sun glare 
 
 ![Misclassification Map](exp4_misclassification.png)
 
-The model is not failing to detect. It is detecting the wrong thing. Every misclassification has a clear cause.
+The model is not failing to detect. It is detecting the wrong thing. Every misclassification has a geometric cause.
 
-Fire hydrant maps to bollard because both are short cylindrical objects at road level. Potted plant maps to desert vegetation because the shape profile is similar but the species are completely different. Train maps to ASU tram because tram is not in the vocabulary so the model picks the closest rail vehicle it knows.
-
-The dangerous misclassifications are the ones that change how a planner reacts. A sports ball the planner might ignore. A person the planner must stop for. Lens flare classified as sports ball is a safety-critical misclassification.
+Fire hydrant maps to bollard because both are short cylindrical objects at road level. Train maps to ASU tram because tram is not in the vocabulary. The dangerous ones are misclassifications that change planner behavior. Lens flare classified as sports ball might be ignored. The same flare classified as a person would cause an emergency stop.
 
 ---
 
 ## Experiment 5: Model Size Does Not Fix Domain Shift
 
 ![Model Comparison](exp5_model_comparison.png)
-
-I tested both YOLOv8n (3.2M parameters) and YOLOv8x (68M parameters) across all 8 scenarios.
-
-The large model improved on scenarios where the nano model struggled with small or distant objects. Golf cart detection went from 68% to 97% because the larger model handles partial object views better.
-
-But on sun glare, the large model performed worse. This confirms what the domain shift literature says at PhD level: you cannot scale your way out of a distribution mismatch. The model needs Arizona data, not more parameters.
 
 | Scenario | YOLOv8n | YOLOv8x | Change |
 |----------|---------|---------|--------|
@@ -122,11 +111,11 @@ But on sun glare, the large model performed worse. This confirms what the domain
 | Truck and Bus | 99.7% | 100% | same |
 | Vid with Tram | 99.1% | 100% | same |
 
+Large model helped on object-size failures. It made glare worse. You cannot scale your way out of a distribution mismatch. The model needs Arizona data, not more parameters.
+
 ---
 
 ## What I Filmed
-
-8 videos filmed on ASU Tempe campus, June 8 2026, 9:52am to 10:18am.
 
 ```
 CART AND SLOW WALK     61s  303 frames  golf cart scenario
@@ -152,38 +141,42 @@ Confidence:         0.25 threshold
 Distance est:       similar triangles
                     distance = (real_height x focal_length) / pixel_height
                     iPhone focal length estimated at 1050px
-Classes tracked:    80 COCO classes
 Frames processed:   2,565 across 8 scenarios
 ```
 
 ---
 
-## How This Connects to the Series
+## What I Learned
+
+Vocabulary failures are invisible until you look at what the model actually predicts. Running YOLO on a golf cart and seeing it output "car" with 0.87 confidence makes the failure mode concrete in a way no paper ever communicates. The model is not confused. It is confidently wrong.
+
+The glare finding surprised me more than the vocabulary gap. I expected a 68M parameter model to handle lighting better than a 3.2M one. It did not. That result forced me to think clearly about what more parameters actually buy you. They buy you better generalization within the training distribution. They do not buy you generalization outside of it.
+
+Filming the data yourself changes how you think about dataset bias. Walking around ASU at 10am in June and pointing a phone at a golf cart, I understood immediately why no AV dataset includes Arizona infrastructure. Nobody building KITTI or nuScenes was in Tempe. That absence in the data is a production deployment risk, not an academic curiosity.
+
+---
+
+## Connection to the Series
 
 ```
-Day 9:  Domain shift KITTI to nuScenes, 58.4% detection drop
-        Root cause was sensor difference, not scene difference
+Day 9:  58.4% detection drop KITTI to nuScenes
+        Root cause: sensor density, not scene
 
-Day 11: Domain shift KITTI to ASU campus
-        Root causes measured one by one:
-        vocabulary gap, lighting distribution,
+Day 11: KITTI to ASU campus
+        Root causes: vocabulary gap, lighting distribution,
         infrastructure appearance, camera perspective
         The sensor was fine. Everything else changed.
 ```
 
 ---
 
-## Run It Yourself
+## Run It
 
 ```bash
 git clone https://github.com/GVK-Engine/day-011-asu-perception
 cd day-011-asu-perception
 pip install -r requirements.txt
-```
 
-Update paths in each script to your local KITTI and footage directories.
-
-```bash
 py -3.11 extract_frames.py
 py -3.11 detect_asu.py
 py -3.11 analyze_failures.py
@@ -192,51 +185,6 @@ py -3.11 visualize.py
 
 ---
 
-## Project Structure
-
-```
-day-011-asu-perception/
-├── extract_frames.py       5 FPS frame extraction from MOV files
-├── detect_asu.py           YOLOv8 detection with distance estimation
-├── analyze_failures.py     5 experiments, 5 charts
-├── visualize.py            4 video and GIF outputs
-├── requirements.txt
-├── data/
-│   ├── raw_footage/        8 MOV files from ASU campus
-│   ├── frames/             2,565 extracted JPEGs
-│   └── detections/         all_detections.json, summary.json
-└── results/
-    ├── detection_demo.mp4
-    ├── failure_highlights.gif
-    ├── germany_vs_asu.gif
-    ├── failure_heatmap.mp4
-    ├── exp1_vocabulary_gap.png
-    ├── exp2_glare_analysis.png
-    ├── exp3_distance_failure.png
-    ├── exp4_misclassification.png
-    └── exp5_model_comparison.png
-```
-
----
-
 ## Stack
 
 `Python 3.11` `PyTorch 2.6` `YOLOv8` `Ultralytics` `OpenCV` `NumPy` `Matplotlib` `imageio` `COCO` `KITTI`
-
----
-
-## Series 1 Progress
-
-| # | Project | Key Finding | Status |
-|---|---------|-------------|--------|
-| P1.1 | LiDAR Obstacle Detection | 0.4m voxel creates ghost detections | ✅ |
-| P1.2 | Stereo Camera Depth Safety | Camera unsafe beyond 10m | ✅ |
-| P1.3 | PointPillars 3D Detector | 98.9% loss reduction from scratch | ✅ |
-| P1.4 | Multi-Camera BEV Perception | 178 objects from 6 cameras | ✅ |
-| P1.5 | Multi-Object Tracking SORT | Detector is bottleneck not tracker | ✅ |
-| P1.6 | Semantic Segmentation ROS2 | 52.6 FPS, warmup cost measured | ✅ |
-| P1.7 | Adverse Weather Analysis | Fog unsafe below 75m visibility | ✅ |
-| P1.8 | LiDAR-Camera Depth Completion | 44x MAE improvement 0-10m | ✅ |
-| P1.9 | Domain Shift Analysis | 58.4% drop, sensor not scene | ✅ |
-| P1.10 | Neural Occupancy Network | Unsafe planning boundary at 40m | ✅ |
-| P1.11 | ASU Campus Perception | Model scaling cannot fix domain shift | ✅ |
