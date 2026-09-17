@@ -1,4 +1,4 @@
-# Day 11: ASU Campus Perception — When KITTI Meets Arizona
+# Day 11: ASU Campus Perception - When KITTI Meets Arizona
 
 **Vamshikrishna Gadde | MS Robotics and Autonomous Systems, ASU, Dec 2026**
 
