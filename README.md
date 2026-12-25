@@ -1,4 +1,4 @@
-# Day 11: ASU Campus Perception - When KITTI Meets Arizona
+# ASU Campus Perception - When KITTI Meets Arizona
 
 **Vamshikrishna Gadde | MS Robotics and Autonomous Systems, ASU, Dec 2026**
 
@@ -159,10 +159,10 @@ Filming the data yourself changes how you think about dataset bias. Walking arou
 ## Connection to the Series
 
 ```
-Day 9:  58.4% detection drop KITTI to nuScenes
+Domain shift:  58.4% detection drop KITTI to nuScenes
         Root cause: sensor density, not scene
 
-Day 11: KITTI to ASU campus
+ASU campus perception: KITTI to ASU campus
         Root causes: vocabulary gap, lighting distribution,
         infrastructure appearance, camera perspective
         The sensor was fine. Everything else changed.
